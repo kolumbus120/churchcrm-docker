@@ -25,7 +25,7 @@ ENV CRM_TRUSTED_PROXY=172.16.0.0/12 \
 RUN a2enmod remoteip \
     && echo 'SetEnvIf X-Forwarded-Proto "https" HTTPS=on' \
        > /etc/apache2/conf-available/reverse-proxy.conf \
-    && printf 'RemoteIPHeader X-Forwarded-For\nRemoteIPTrustedProxy ${CRM_TRUSTED_PROXY}\nServerName ${CRM_SERVER_NAME}\n' \
+    && printf 'RemoteIPHeader X-Forwarded-For\nRemoteIPInternalProxy ${CRM_TRUSTED_PROXY}\nServerName ${CRM_SERVER_NAME}\n' \
        > /etc/apache2/conf-available/remoteip-proxy.conf \
     && a2enconf reverse-proxy remoteip-proxy \
     && chown -R www-data:www-data /var/run/apache2 /var/lock/apache2 /var/log/apache2
