@@ -10,6 +10,7 @@ services:
       - MYSQL_DB_NAME=churchcrm
       - MYSQL_DB_USER=${MYSQL_USER}
       - MYSQL_DB_PASSWORD=${MYSQL_PASSWORD}
+      - CHURCHCRM_URL=${CHURCHCRM_URL:-http://localhost:8080/}
     volumes:
       - churchcrm_config:/var/www/html/config
       - churchcrm_images:/var/www/html/Images
