@@ -8,12 +8,10 @@
 
 **Modern Docker image for [ChurchCRM](https://churchcrm.io) with automatic updates.**
 
-This Docker image provides a fully functional ChurchCRM installation with:
-- **PHP 8.4** + Apache with all required extensions
-- **MariaDB 11.4** support (via docker-compose)
-- **Auto-configuration** — no installer wizard needed, `Config.php` is generated automatically from environment variables
-- **Automatic updates** when new ChurchCRM versions are released
-- **Security patches** automatically applied from Docker Hub base images
+The image is the official [`churchcrm/crm`](https://hub.docker.com/r/churchcrm/crm) image plus a thin layer ([Dockerfile.upstream](Dockerfile.upstream)):
+- **ChurchCRM, PHP and Apache** exactly as upstream ships them (PHP 8.4 in ChurchCRM 7.8.8)
+- **Auto-configuration**: no installer wizard needed, `Config.php` is generated from environment variables
+- **Automatic updates** when new ChurchCRM versions or rebuilt official images are released
 - **Multi-architecture** support (amd64, arm64)
 
 ---
@@ -34,6 +32,7 @@ docker run -d \
   -e MYSQL_DB_NAME=churchcrm \
   -e MYSQL_DB_USER=churchcrm \
   -e MYSQL_DB_PASSWORD=your_password \
+  -e CHURCHCRM_URL=http://localhost:8080/ \
   kolumbus120/churchcrm:latest
 ```
 
@@ -65,7 +64,7 @@ Access ChurchCRM at: **http://localhost:8080**
 |-----|-------------|
 | `latest` | Latest stable version (auto-updates) |
 | `7` | Latest 7.x version |
-| `7.7.0` | Specific ChurchCRM version |
+| `7.8.8` | Specific ChurchCRM version |
 
 For all available tags, see: [Docker Hub Tags](https://hub.docker.com/r/kolumbus120/churchcrm/tags)
 
@@ -76,7 +75,7 @@ For all available tags, see: [Docker Hub Tags](https://hub.docker.com/r/kolumbus
 Every Tuesday and Friday at 11:00 UTC the pipeline checks two things and rebuilds if either changed:
 
 1. **New ChurchCRM release** - a new version on GitHub that is not yet on Docker Hub
-2. **PHP and OS security patches** - a new digest of the `php:8.4-apache` base image, which carries both PHP and Debian updates
+2. **Rebuilt official image** - a new digest of `churchcrm/crm:<version>-php8-apache`, which is how PHP and OS patches reach this image
 
 If neither changed, no image is pushed — the digest of `:latest` stays the same, so Watchtower and friends will not restart your container for nothing.
 
@@ -113,16 +112,20 @@ services:
 
 ---
 
-## 📊 Comparison with Official ChurchCRM Docker Image
+## 📊 Comparison with the Official ChurchCRM Docker Image
 
-| Feature | [churchcrm/crm](https://hub.docker.com/r/churchcrm/crm) | kolumbus120/churchcrm |
-|---------|--------------------------------------------------------|------------------|
-| PHP Version | 5.6 | **8.4** |
-| Auto-updates | ❌ No | **✅ Yes** |
-| Security Patches | ❌ No | **✅ Yes** |
-| Multi-arch | ❌ No | **✅ Yes** (amd64, arm64) |
-| Last Update | 2020 | **Twice weekly** |
-| Maintenance | ❌ Abandoned | **✅ Active** |
+Since ChurchCRM 7.8.0 there is an official image, [`churchcrm/crm`](https://hub.docker.com/r/churchcrm/crm). This image is built on it.
+
+| Feature | `churchcrm/crm` (official) | `kolumbus120/churchcrm` |
+|---------|----------------------------|-------------------------|
+| User / port | `www-data`, 8080 | same |
+| `Config.php` | Setup wizard, then bind-mount the file to keep it | **Generated from environment variables** |
+| `upload_max_filesize` | 2M | **100M** (memory 512M, timezone Europe/Bratislava) |
+| `Images/` as a volume | `Images/Person` and `Images/Family` only | **Whole `Images/`**, defaults are seeded on start |
+| Reverse proxy | Not configured in Apache | `X-Forwarded-Proto` and `mod_remoteip` |
+| Healthcheck | Defined in compose only | Built into the image |
+
+If you do not need these extras, use the official image.
 
 ---
 
@@ -130,7 +133,9 @@ services:
 
 ```
 churchcrm-docker/
-├── Dockerfile              # Docker image definition
+├── Dockerfile.upstream     # Published image: official churchcrm/crm + thin layer
+├── entrypoint-upstream.sh  # Entrypoint of the published image
+├── Dockerfile              # Older self-built image, no longer published
 ├── docker-compose.yml      # Full setup with MariaDB
 ├── .env.example            # Environment variables template
 ├── README.md               # Project documentation
@@ -149,7 +154,7 @@ churchcrm-docker/
 | `MYSQL_DB_HOST` | `churchcrm-db` | MySQL/MariaDB host |
 | `MYSQL_DB_NAME` | `churchcrm` | Database name |
 | `MYSQL_DB_USER` | `churchcrm` | Database user |
-| `MYSQL_DB_PASSWORD` | - | Database password (required) |
+| `MYSQL_DB_PASSWORD` | - | Database password. Without it the setup wizard is shown |
 | `MYSQL_DB_PORT` | `3306` | Database port |
 | `MYSQL_ROOT_PASSWORD` | - | MySQL root password (required) |
 | `CHURCHCRM_URL` | `` | **Required on first start.** Full URL of your ChurchCRM instance, must end with `/` (e.g. `https://crm.example.com/`) |
@@ -157,7 +162,7 @@ churchcrm-docker/
 | `CRM_TRUSTED_PROXY` | `172.16.0.0/12` | Reverse proxy IP/CIDR trusted for `X-Forwarded-For`, so audit logs show the real client IP |
 | `CRM_SERVER_NAME` | `localhost` | Apache `ServerName` (silences the AH00558 warning) |
 
-> **Security notes:** the container runs as non-root (`www-data`) and Apache listens on the unprivileged port 8080 (no capabilities or sysctl needed). Database passwords with quotes, backslashes or `$` are escaped correctly when `Config.php` is generated. If `MYSQL_DB_PASSWORD` or `CHURCHCRM_URL` is empty on first start the container exits with a clear error.
+> **Security notes:** the container runs as non-root (`www-data`) and Apache listens on the unprivileged port 8080 (no capabilities or sysctl needed). Database passwords with quotes, backslashes or `$` are escaped correctly when `Config.php` is generated. If `MYSQL_DB_PASSWORD` is set but `CHURCHCRM_URL` is empty on first start, the container exits with a clear error.
 
 ### Volumes (for persistent data)
 
@@ -248,14 +253,14 @@ The image has the following built-in protections:
 | **Non-root** | The container runs as `www-data` (not root) and listens on the unprivileged port **8080**, so it needs no capabilities or sysctl. It also runs with `--cap-drop ALL` and `no-new-privileges`. |
 | **No build toolchain** | Compiler and `-dev` packages are purged after the PHP extensions are built, so the final filesystem carries no gcc/make/headers. (Layers below still contain them, so the image does not get smaller.) |
 | **Safe `Config.php` generation** | Database values are escaped with `var_export()`. A password containing quotes, backslashes or `$` cannot break the generated PHP file or inject code. |
-| **Fail fast** | If `MYSQL_DB_PASSWORD` or `CHURCHCRM_URL` is empty on first start, the container exits with a clear error instead of failing later with a confusing "Invalid URL" page. |
+| **Fail fast** | If `MYSQL_DB_PASSWORD` is set but `CHURCHCRM_URL` is empty on first start, the container exits with a clear error instead of failing later with a confusing "Invalid URL" page. |
 | **Real client IP behind a proxy** | `mod_remoteip` takes the client IP from `X-Forwarded-For`, but only from proxies listed in `CRM_TRUSTED_PROXY`, so ChurchCRM audit logs record the member's IP and not the proxy's. A client cannot forge its IP by sending the header itself. |
 | **HTTPS behind a proxy** | `X-Forwarded-Proto: https` is mapped to `HTTPS=on`. |
-| **Verified release** | Built from the official ChurchCRM release zip, with the base image pinned by digest in CI. |
+| **Official base** | Built on the official `churchcrm/crm` image, pinned by digest in CI. |
 
 `CRM_TRUSTED_PROXY` defaults to `172.16.0.0/12` (Docker's default networks). Set it to your reverse proxy's IP or CIDR if it lives elsewhere, otherwise the logs keep showing the proxy address.
 
-> **Credit:** several of these improvements (escaping the generated `Config.php`, failing fast on missing settings and trusting `X-Forwarded-For` only from known proxies) were inspired by [Dvalin21/churchcrm-docker](https://github.com/Dvalin21/churchcrm-docker) ([Docker Hub](https://hub.docker.com/r/dvalin21/churchcrm)), an independent community packaging of ChurchCRM. Thanks for the careful analysis. The non-root user and toolchain purge follow the approach in upstream ChurchCRM's own `docker/Dockerfile.churchcrm-apache-php8`.
+> **Credit:** several of these improvements (escaping the generated `Config.php`, failing fast on missing settings and trusting `X-Forwarded-For` only from known proxies) were inspired by [Dvalin21/churchcrm-docker](https://github.com/Dvalin21/churchcrm-docker) ([Docker Hub](https://hub.docker.com/r/dvalin21/churchcrm)), an independent community packaging of ChurchCRM. Thanks for the careful analysis. The non-root user and the purged build toolchain come from the official image.
 
 ---
 
@@ -374,4 +379,4 @@ For support, please open an issue on [GitHub](https://github.com/kolumbus120/chu
 
 **Maintained by:** [kolumbus120](https://github.com/kolumbus120)
 
-*Last updated: 2026-10-04*
+*Last updated: 2026-12-04*

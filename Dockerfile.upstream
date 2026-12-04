@@ -1,4 +1,4 @@
-# SKETCH: thin wrapper over the official ChurchCRM image (churchcrm/crm).
+# Thin wrapper over the official ChurchCRM image (churchcrm/crm).
 # Upstream already provides: non-root www-data, Apache on 8080, release code baked in,
 # multi-stage build with no compilers. This layer only adds what upstream does not:
 #   - PHP limits (upstream upload_max_filesize is 2M)
@@ -6,8 +6,8 @@
 #   - seeding of Images/ so the whole directory can be a volume/bind mount
 #   - reverse proxy: X-Forwarded-Proto -> HTTPS, mod_remoteip for the real client IP
 #
-# Build: docker build -f Dockerfile.upstream --build-arg CHURCHCRM_VERSION=7.8.5 -t churchcrm-wrapper .
-ARG CHURCHCRM_VERSION=7.8.5
+# Build: docker build -f Dockerfile.upstream --build-arg CHURCHCRM_VERSION=7.8.8 -t churchcrm-wrapper .
+ARG CHURCHCRM_VERSION=7.8.8
 # CI passes the official image pinned by digest, so the label below matches what was built.
 ARG BASE_IMAGE=churchcrm/crm:${CHURCHCRM_VERSION}-php8-apache
 FROM ${BASE_IMAGE}
