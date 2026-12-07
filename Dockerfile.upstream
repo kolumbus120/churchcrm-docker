@@ -4,7 +4,8 @@
 #   - PHP limits (upstream upload_max_filesize is 2M)
 #   - Config.php generated from environment variables (no setup wizard needed)
 #   - seeding of Images/ so the whole directory can be a volume/bind mount
-#   - reverse proxy: X-Forwarded-Proto -> HTTPS, mod_remoteip for the real client IP
+#   - reverse proxy: mod_remoteip for the real client IP, X-Forwarded-Proto -> HTTPS, both only
+#     from CRM_TRUSTED_PROXY (the proxy must send X-Forwarded-For too)
 #
 # Build: docker build -f Dockerfile.upstream --build-arg CHURCHCRM_VERSION=7.8.8 -t churchcrm-wrapper .
 ARG CHURCHCRM_VERSION=7.8.8
@@ -23,7 +24,7 @@ ENV CRM_TRUSTED_PROXY=172.16.0.0/12 \
     CRM_SERVER_NAME=localhost
 
 RUN a2enmod remoteip \
-    && echo 'SetEnvIf X-Forwarded-Proto "https" HTTPS=on' \
+    && echo "SetEnvIfExpr \"%{REMOTE_ADDR} != %{CONN_REMOTE_ADDR} && %{HTTP:X-Forwarded-Proto} == 'https'\" HTTPS=on" \
        > /etc/apache2/conf-available/reverse-proxy.conf \
     && printf 'RemoteIPHeader X-Forwarded-For\nRemoteIPInternalProxy ${CRM_TRUSTED_PROXY}\nServerName ${CRM_SERVER_NAME}\n' \
        > /etc/apache2/conf-available/remoteip-proxy.conf \
