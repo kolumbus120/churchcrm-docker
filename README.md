@@ -255,7 +255,7 @@ The image has the following built-in protections:
 | **Safe `Config.php` generation** | Database values are escaped with `var_export()`. A password containing quotes, backslashes or `$` cannot break the generated PHP file or inject code. |
 | **Fail fast** | If `MYSQL_DB_PASSWORD` is set but `CHURCHCRM_URL` is empty on first start, the container exits with a clear error instead of failing later with a confusing "Invalid URL" page. |
 | **Real client IP behind a proxy** | `mod_remoteip` takes the client IP from `X-Forwarded-For`, but only from proxies listed in `CRM_TRUSTED_PROXY`, so ChurchCRM audit logs record the member's IP and not the proxy's. A client cannot forge its IP by sending the header itself. |
-| **HTTPS behind a proxy** | `X-Forwarded-Proto: https` is mapped to `HTTPS=on`. |
+| **HTTPS behind a proxy** | `X-Forwarded-Proto: https` is mapped to `HTTPS=on` only when the request comes from `CRM_TRUSTED_PROXY` and also carries `X-Forwarded-For`. If your proxy is outside the default `172.16.0.0/12` (for example on another host), set `CRM_TRUSTED_PROXY` to its address. |
 | **Official base** | Built on the official `churchcrm/crm` image, pinned by digest in CI. |
 
 `CRM_TRUSTED_PROXY` defaults to `172.16.0.0/12` (Docker's default networks). Set it to your reverse proxy's IP or CIDR if it lives elsewhere, otherwise the logs keep showing the proxy address.

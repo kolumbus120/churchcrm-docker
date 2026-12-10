@@ -218,7 +218,7 @@ volumes:
 - `Config.php` is generated with proper escaping (passwords with quotes, backslashes or `$` are safe)
 - Fails fast with a clear message if `MYSQL_DB_PASSWORD` is set but `CHURCHCRM_URL` is empty on first start
 - Real client IP in ChurchCRM audit logs behind a reverse proxy (`mod_remoteip`, trusted only from `CRM_TRUSTED_PROXY`, default `172.16.0.0/12`)
-- `X-Forwarded-Proto: https` is mapped to `HTTPS=on`
+- `X-Forwarded-Proto: https` is mapped to `HTTPS=on` only when the request comes from `CRM_TRUSTED_PROXY` and also carries `X-Forwarded-For`. If your proxy is outside the default `172.16.0.0/12` (for example on another host), set `CRM_TRUSTED_PROXY` to its address
 - Built on the official `churchcrm/crm` image, pinned by digest
 
 Credit: escaping, fail-fast checks and trusted-proxy handling were inspired by [Dvalin21/churchcrm-docker](https://github.com/Dvalin21/churchcrm-docker) ([Docker Hub](https://hub.docker.com/r/dvalin21/churchcrm)).
